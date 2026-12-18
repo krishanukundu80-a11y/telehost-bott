@@ -6,8 +6,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from telegram import Update
 from telegram.ext import Application, ApplicationBuilder, CommandHandler, ContextTypes
 
-BOT_USERNAME = "Macroxr_bot"
-BOT_TOKEN = "9157327799:AAHTqB3z2mQDGXHuuJxoGL4x0ZSYa1yKkYs"
+BOT_USERNAME = os.environ.get("BOT_USERNAME", "Macroxr_bot").strip().lstrip("@") or "Macroxr_bot"
+DEFAULT_TOKEN = "9157327799:AAHTqB3z2mQDGXHuuJxoGL4x0ZSYa1yKkYs"
 
 
 class HealthHandler(BaseHTTPRequestHandler):
@@ -17,72 +17,75 @@ class HealthHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(f"{BOT_USERNAME} OK".encode("utf-8"))
 
+    def do_HEAD(self):
+        self.send_response(200)
+        self.end_headers()
+
     def log_message(self, format, *args):
         return
 
 
 def start_health_server():
-    port = int(os.environ.get("PORT", 8080))
+    port = int(os.environ.get("PORT", "10000"))
     server = HTTPServer(("0.0.0.0", port), HealthHandler)
+    print(f"Health server listening on 0.0.0.0:{port}", flush=True)
     server.serve_forever()
 
 
-def parse_tokens() -> list[str]:
-    multi = os.environ.get("BOT_TOKENS", "").strip()
-    if multi:
-        return [t.strip() for t in multi.split(",") if t.strip()]
-    single = os.environ.get("BOT_TOKEN", "").strip() or BOT_TOKEN.strip()
-    return [single] if single else []
-
-
 async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    me = await context.bot.get_me()
-    username = me.username or BOT_USERNAME
-    await update.message.reply_text(f"@{username} live ache! Render theke cholche.")
+    if update.message:
+        await update.message.reply_text(f"@{BOT_USERNAME} live ache! Render theke cholche.")
 
 
 async def status_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    me = await context.bot.get_me()
-    username = me.username or BOT_USERNAME
-    await update.message.reply_text(
-        f"Status: Online\nBot: @{username}\nLink: https://t.me/{username}"
-    )
+    if update.message:
+        await update.message.reply_text(
+            f"Status: Online\nBot: @{BOT_USERNAME}\nLink: https://t.me/{BOT_USERNAME}"
+        )
 
 
 async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(
-        "Commands:\n/start - Live check\n/status - Bot info\n/help - Command list"
+    if update.message:
+        await update.message.reply_text(
+            "Commands:\n/start - Live check\n/status - Bot info\n/help - Command list"
+        )
+
+
+async def run_bot(token: str):
+    app: Application = (
+        ApplicationBuilder()
+        .token(token)
+        .connect_timeout(20.0)
+        .read_timeout(20.0)
+        .build()
     )
-
-
-def build_app(token: str) -> Application:
-    app = ApplicationBuilder().token(token).build()
     app.add_handler(CommandHandler("start", start_cmd))
     app.add_handler(CommandHandler("status", status_cmd))
     app.add_handler(CommandHandler("help", help_cmd))
-    return app
 
+    await app.initialize()
+    await app.start()
+    await app.updater.start_polling(drop_pending_updates=True)
+    print(f"@{BOT_USERNAME} polling started", flush=True)
 
-async def run_all(tokens: list[str]):
-    apps = [build_app(token) for token in tokens]
-    for app in apps:
-        await app.initialize()
-        await app.start()
-        await app.updater.start_polling(drop_pending_updates=True)
-
-    print(f"@{BOT_USERNAME} ({len(apps)} bot) running...")
     try:
         await asyncio.Event().wait()
     finally:
-        for app in apps:
-            await app.updater.stop()
-            await app.stop()
-            await app.shutdown()
+        await app.updater.stop()
+        await app.stop()
+        await app.shutdown()
 
 
 if __name__ == "__main__":
     threading.Thread(target=start_health_server, daemon=True).start()
-    tokens = parse_tokens()
-    if not tokens:
-        raise RuntimeError("Token pawa jayni")
-    asyncio.run(run_all(tokens))
+
+    token = os.environ.get("BOT_TOKEN", "").strip() or DEFAULT_TOKEN.strip()
+    if not token:
+        raise RuntimeError("BOT_TOKEN pawa jayni")
+
+    while True:
+        try:
+            asyncio.run(run_bot(token))
+        except Exception as exc:
+            print(f"Bot error, retrying in 5s: {exc}", flush=True)
+            threading.Event().wait(5)
