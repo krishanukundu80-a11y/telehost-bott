@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: telehost-bot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    envVars:
+      - key: BOT_USERNAME
+        value: Macroxr_bot
+      - key: BOT_TOKEN
+        value: 9157327799:AAHTqB3z2mQDGXHuuJxoGL4x0ZSYa1yKkYs

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TeleHost Control Panel - @Macroxr_bot</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
+    .card { max-width: 560px; margin: auto; background: #1e293b; padding: 20px; border-radius: 12px; }
+    input, button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 8px; border: 0; box-sizing: border-box; }
+    input { background: #0f172a; color: #fff; }
+    button { background: #22c55e; color: #052e16; font-weight: 700; cursor: pointer; }
+    .row { display: flex; gap: 10px; margin-top: 12px; }
+    .row a { flex: 1; text-align: center; text-decoration: none; background: #38bdf8; color: #082f49; padding: 10px; border-radius: 8px; font-weight: 700; }
+    pre { background: #0f172a; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>TeleHost Bot Launcher (@Macroxr_bot)</h2>
+    <label>Bot Username (without @)</label>
+    <input id="botUser" value="Macroxr_bot" />
+    <label>Render Health URL</label>
+    <input id="healthUrl" placeholder="https://telehost-bot.onrender.com" />
+    <button onclick="checkHealth()">Check Bot Health</button>
+    <p id="statusText">Status: Unknown</p>
+    <div class="row">
+      <a id="tgLink" href="https://t.me/Macroxr_bot" target="_blank">Open @Macroxr_bot</a>
+    </div>
+    <pre id="envPreview">BOT_USERNAME=Macroxr_bot
+BOT_TOKEN=9157327799:AAHTqB3z2mQDGXHuuJxoGL4x0ZSYa1yKkYs</pre>
+  </div>
+  <script>
+    const botUser = document.getElementById("botUser");
+    const healthUrl = document.getElementById("healthUrl");
+    const tgLink = document.getElementById("tgLink");
+    const statusText = document.getElementById("statusText");
+
+    botUser.addEventListener("input", () => {
+      const u = botUser.value.trim().replace(/^@/, "");
+      tgLink.href = `https://t.me/${u || "Macroxr_bot"}`;
+    });
+
+    async function checkHealth() {
+      const url = healthUrl.value.trim().replace(/\/+$/, "");
+      if (!url) return (statusText.textContent = "Status: Render URL dao");
+      statusText.textContent = "Status: Checking...";
+      try {
+        const res = await fetch(url);
+        statusText.textContent = res.ok ? `Status: Online (${res.status})` : `Status: Error (${res.status})`;
+      } catch {
+        statusText.textContent = "Status: Unreachable / Sleeping";
+      }
+    }
+  </script>
+</body>
+</html>
